@@ -140,7 +140,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:-4px}
           <button id="btnShop" class="btn">Prize counter</button>
           <button id="btnSound" class="btn">Sound on</button>
         </div>
-        <p class="fine" id="howto">Drag to steer, swipe to turn, tap to hop. Each cabinet tells you which when it starts.</p>
+        <p class="fine" id="howto">Drag to steer, swipe to turn, tap the pad to hop. Each cabinet tells you which when it starts.</p>
       </div>
     </section>
 
@@ -479,7 +479,7 @@ function drawFX() {
 const blinkOn = () => R.inv <= 0 || Math.floor(R.time * 14) % 2 === 0;
 
 // ---------- input ----------
-const In = { tx: W / 2, dir: null, q: [], keys: {} };
+const In = { tx: W / 2, dir: null, q: [], keys: {}, pad: null };
 function pushDir(d) { In.dir = d; if (In.q.length < 2) In.q.push(d); }
 
 // =====================================================================
@@ -801,10 +801,12 @@ const Brick = (() => {
 
 // ---------- JAYWALK: lane crosser ----------
 const Walk = (() => {
-  const CW = 40, RH = 44, COLS = 9, Y0 = TOP + 18, LAST = 10, CARCOL = ['#ff4f8b', '#ffb02e', '#38e1ff', '#b58cff', '#ff7a3c', '#ffd447'];
+  const CW = 40, RH = 36, COLS = 9, Y0 = TOP + 14, LAST = 10, PADX = W / 2, PADY = Y0 + 11 * RH + (H - Y0 - 11 * RH) / 2, PB = 52, CARCOL = ['#ff4f8b', '#ffb02e', '#38e1ff', '#b58cff', '#ff7a3c', '#ffd447'];
   let pl = null, lanes = [], lvl = 1, done = 0, need = 3, t = 0, hp0 = 20;
   const rowY = r => Y0 + r * RH + RH / 2;
   const carX = (ln, k) => ln.dir > 0 ? k.p - 100 : W + 100 - k.p - k.w;
+  // the whole strip under the road is the pad: whichever arm of the cross the finger is nearest
+  const pad = (x, y) => { const dx = x - PADX, dy = y - PADY; if (y < Y0 + 11 * RH || Math.hypot(dx, dy) < 8) return null; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); };
   function place() { pl = { c: 4, r: LAST, k: 1, x: 4 * CW + CW / 2, y: rowY(LAST), sx: 0, sy: 0 }; In.q.length = 0; }
   function start(l) {
     lvl = l; done = 0; need = l >= 8 ? 5 : l >= 4 ? 4 : 3; t = 0; lanes = []; hp0 = 20 + 2 * l;
@@ -832,7 +834,7 @@ const Walk = (() => {
     }
     for (const ln of lanes) for (const k of ln.cars) {
       k.fl = Math.max(0, k.fl - dt); k.p += ln.sp * S.slow * dt; if (k.p >= ln.L) { k.p -= ln.L; k.dead = false; k.hp = hp0; }
-      if (k.dead || Math.abs(rowY(ln.r) - pl.y) > 15) continue;
+      if (k.dead || Math.abs(rowY(ln.r) - pl.y) > 13) continue;
       const x = carX(ln, k);
       if (pl.x + 10 > x && pl.x - 10 < x + k.w && hurt()) return;
     }
@@ -857,13 +859,13 @@ const Walk = (() => {
       g.fillStyle = r === 0 ? '#12301a' : safe ? '#152018' : '#14141c'; g.fillRect(0, y, W, RH);
       if (!safe && r !== 4 && r !== 9) { g.fillStyle = '#34344a'; for (let x = 6; x < W; x += 30) g.fillRect(x, y + RH - 1, 14, 2); }
     }
-    for (let i = 0; i < need; i++) { g.fillStyle = i < done ? COL.walk : '#1f4a2a'; g.fillRect(W / 2 - need * 13 + i * 26 + 3, Y0 + 14, 20, 16); }
+    for (let i = 0; i < need; i++) { g.fillStyle = i < done ? COL.walk : '#1f4a2a'; g.fillRect(W / 2 - need * 13 + i * 26 + 3, Y0 + 10, 20, 16); }
     for (const ln of lanes) for (const k of ln.cars) {
       if (k.dead) continue; const x = carX(ln, k), y = rowY(ln.r);
       if (x > W || x + k.w < 0) continue;
-      g.fillStyle = k.fl ? '#fff' : ln.color; rrect(x, y - 13, k.w, 26, 5); g.fill();
-      g.fillStyle = 'rgba(0,0,0,.4)'; const wx = ln.dir > 0 ? x + k.w - 15 : x + 7; g.fillRect(wx, y - 9, 8, 18);
-      g.fillStyle = '#fff6c9'; const hx = ln.dir > 0 ? x + k.w - 3 : x; g.fillRect(hx, y - 10, 3, 5); g.fillRect(hx, y + 5, 3, 5);
+      g.fillStyle = k.fl ? '#fff' : ln.color; rrect(x, y - 12, k.w, 24, 5); g.fill();
+      g.fillStyle = 'rgba(0,0,0,.4)'; const wx = ln.dir > 0 ? x + k.w - 15 : x + 7; g.fillRect(wx, y - 8, 8, 16);
+      g.fillStyle = '#fff6c9'; const hx = ln.dir > 0 ? x + k.w - 3 : x; g.fillRect(hx, y - 9, 3, 5); g.fillRect(hx, y + 4, 3, 5);
     }
     if (blinkOn()) {
       const y = pl.y - Math.sin(pl.k * Math.PI) * 7;
@@ -871,12 +873,16 @@ const Walk = (() => {
       g.fillStyle = COL.walk; g.fillRect(pl.x - 6, y - 5, 12, 5); g.fillStyle = '#0a0f0b'; g.fillRect(pl.x - 4, y - 4, 3, 3); g.fillRect(pl.x + 1, y - 4, 3, 3);
       g.fillStyle = COL.brick; g.fillRect(pl.x - 5, y + 3, 10, 5);
     }
-    const yb = Y0 + (LAST + 1) * RH + 22;
-    txt('PARCELS ' + done + ' / ' + need, W / 2, yb, 12, COL.walk);
-    txt(finePointer ? 'ARROW KEYS TO HOP' : 'TAP TO HOP FORWARD · SWIPE TO SIDESTEP', W / 2, yb + 22, 8, '#4f7a58');
+    for (const [d, [dx, dy]] of Object.entries(DIRS)) {
+      const x = PADX + dx * PB, y = PADY + dy * PB, on = In.pad === d;
+      g.fillStyle = on ? COL.walk : '#12241a'; rrect(x - PB / 2 + 2, y - PB / 2 + 2, PB - 4, PB - 4, 9); g.fill();
+      g.strokeStyle = COL.walk; g.lineWidth = 2; g.globalAlpha = on ? 1 : 0.55; g.stroke(); g.globalAlpha = 1;
+      g.fillStyle = on ? '#06250f' : COL.walk; ngon(x, y, 11, 3, Math.atan2(dy, dx)); g.fill();
+    }
+    txt('PARCELS', 52, PADY - 9, 10, COL.walk); txt(done + ' / ' + need, 52, PADY + 9, 13, COL.ink);
   }
-  return { id: 'walk', name: 'JAYWALK', genre: 'Lane crosser', color: COL.walk, mod: 'truck', ctl: '4', fall: false, tapUp: true,
-    how: 'Tap to hop forward, swipe to sidestep. Carry every parcel to the far kerb.', howKey: 'Arrow keys to hop. Carry every parcel to the far kerb.', goal: 'Carry every parcel across the road.',
+  return { id: 'walk', name: 'JAYWALK', genre: 'Lane crosser', color: COL.walk, mod: 'truck', ctl: '4', fall: false, pad,
+    how: 'Tap the pad to hop. Carry every parcel to the far kerb.', howKey: 'Arrow keys or the pad to hop. Carry every parcel to the far kerb.', goal: 'Carry every parcel across the road.',
     bounds: { x0: 0, y0: Y0, x1: W, y1: Y0 + (LAST + 1) * RH }, start, update, draw, strike,
     avatar: () => ({ x: pl.x, y: pl.y }), aim: () => ({ x: 0, y: -1 }),
     targets() { const o = []; for (const ln of lanes) for (const k of ln.cars) { const x = carX(ln, k) + k.w / 2; if (!k.dead && x > 0 && x < W) o.push({ x, y: rowY(ln.r) }); } return o; },
@@ -929,7 +935,7 @@ function enterCab(c, fresh) {
   if (R.cab) clearFX();
   R.cab = c; In.dir = null; In.q.length = 0;
   if (fresh || !c.live) { c.start(level()); c.live = true; }
-  In.tx = c.avatar().x; drag = null;
+  In.tx = c.avatar().x; drag = null; In.pad = null;
   spawnBalls();
   R.state = 'flip'; R.flipT = 1.15; R.inv = Math.max(R.inv, 1.7); R.fireT = 0.4; R.truckT = 3.5; R.orbT = 5;
   show(null); hud(); SFX.flip(); toast(c.name, finePointer ? c.howKey : c.how);
@@ -1069,7 +1075,8 @@ addEventListener('blur', () => { for (const k in In.keys) In.keys[k] = false; })
 addEventListener('pointerdown', e => {
   audioInit(); if (!inPlay() || (e.target.closest && e.target.closest('button'))) return;
   if (R.cab.ctl === 'h' && e.pointerType === 'mouse') { In.tx = worldX(e.clientX); return; }
-  drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, tx: R.cab.avatar().x, moved: false };
+  if (R.cab.pad) { const d = R.cab.pad((e.clientX - ox) / sc, (e.clientY - oy) / sc); if (d) { pushDir(d); In.pad = d; drag = { id: e.pointerId, pad: true }; } return; }
+  drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, tx: R.cab.avatar().x };
 });
 addEventListener('pointermove', e => {
   if (!inPlay()) return;
@@ -1077,11 +1084,12 @@ addEventListener('pointermove', e => {
     if (e.pointerType === 'mouse') In.tx = worldX(e.clientX);
     else if (drag && drag.id === e.pointerId) { const raw = drag.tx + (e.clientX - drag.sx) / sc * 1.35, t = clamp(raw, 12, W - 12); if (t !== raw) { drag.sx = e.clientX; drag.tx = t; } In.tx = t; }
   } else if (drag && drag.id === e.pointerId) {
+    if (drag.pad) { const d = R.cab.pad ? R.cab.pad((e.clientX - ox) / sc, (e.clientY - oy) / sc) : null; if (d && d !== In.pad) { pushDir(d); In.pad = d; } return; }   // sliding onto another arm presses it
     const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
-    if (Math.hypot(dx, dy) > (drag.moved && R.cab.tapUp ? 44 : 18)) { pushDir(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')); drag.sx = e.clientX; drag.sy = e.clientY; drag.moved = true; }
+    if (Math.hypot(dx, dy) > 18) { pushDir(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')); drag.sx = e.clientX; drag.sy = e.clientY; }
   }
 });
-const endDrag = e => { if (!drag || drag.id !== e.pointerId) return; if (e.type === 'pointerup' && !drag.moved && inPlay() && R.cab.tapUp) pushDir('up'); drag = null; };
+const endDrag = e => { if (!drag || drag.id !== e.pointerId) return; if (drag.pad) In.pad = null; drag = null; };
 addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
 cv.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden && inPlay()) togglePause(); });
