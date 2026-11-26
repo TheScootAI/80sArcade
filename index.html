@@ -713,7 +713,7 @@ const Heist = (() => {
 
 // ---------- BRICKSTORM: brick breaker ----------
 const Brick = (() => {
-  const PY = H - 104, BW = 46, BH = 16, GAP = 4, COLS = 7, X0 = (W - (COLS * BW + (COLS - 1) * GAP)) / 2, RAD = 5, HUE = ['#ff4f8b', '#ffb02e', '#ffd447', '#7dff8a', '#38e1ff', '#b58cff', '#ff7a3c'];
+  const PY = H - 104, BW = 46, BH = 16, GAP = 4, COLS = 7, X0 = (W - (COLS * BW + (COLS - 1) * GAP)) / 2, RAD = 5, HUE = ['#ff4f8b', '#ffb02e', '#ffd447', '#7dff8a', '#38e1ff', '#b58cff', '#ff7a3c'], LAST_N = 3, LAST_T = 6;
   let px = W / 2, pw = 62, balls = [], bricks = [], sparks = [], lvl = 1, serveT = 0, lastT = 0, sparkT = 0, sp = 280;
   function serve() {
     balls = []; const n = 1 + S.ball;
@@ -741,7 +741,7 @@ const Brick = (() => {
     pw = 62 * (1 + 0.8 * (S.speed - 1));
     px += clamp(In.tx - px, -430 * S.speed * dt, 430 * S.speed * dt); px = clamp(px, pw / 2, W - pw / 2);
     for (const b of bricks) b.fl = Math.max(0, b.fl - dt);
-    if (bricks.length <= 3) { lastT += dt; if (lastT > 5) for (const b of bricks) hitBrick(b, 9999); }   // stragglers pop on their own
+    if (bricks.length <= LAST_N) { lastT += dt; if (lastT > LAST_T) for (const b of bricks) hitBrick(b, 9999); }   // mercy rule: the last few pop on their own, with a countdown
     const v = sp * S.slow, fire = R.surgeT > 0, dmg = 10 * S.power * (fire ? 2 : 1);
     serveT -= dt;
     for (const b of balls) {
@@ -781,9 +781,11 @@ const Brick = (() => {
   function draw() {
     g.fillStyle = '#120a02'; g.fillRect(0, TOP, W, H - TOP);
     g.strokeStyle = '#2a1a08'; g.lineWidth = 1; g.beginPath(); for (let y = TOP + 20; y < H; y += 40) { g.moveTo(0, y); g.lineTo(W, y); } g.stroke();
+    const live = bricks.filter(k => !k.dead), ending = live.length > 0 && live.length <= LAST_N;
+    if (ending) txt('LAST BRICKS POP IN ' + Math.max(1, Math.ceil(LAST_T - lastT)), W / 2, TOP + 30, 11, COL.brick);
     for (const k of bricks) {
       if (k.dead) continue;
-      g.fillStyle = k.fl ? '#fff' : k.color; g.fillRect(k.x, k.y, BW, BH);
+      g.fillStyle = k.fl || (ending && Math.floor(lastT * 6) % 2) ? '#fff' : k.color; g.fillRect(k.x, k.y, BW, BH);
       g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(k.x, k.y + BH - 4, BW, 4);
       if (k.hp > 10) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(k.x + 4, k.y + 4, BW - 8, BH - 10); if (k.hp > 20) { g.fillStyle = '#fff'; g.fillRect(k.x + BW / 2 - 2, k.y + 5, 4, 4); } }
     }
