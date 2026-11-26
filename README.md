@@ -29,7 +29,7 @@ After every stage you pick one of three mods. One of them is always the trick of
 
 Open `index.html`, or serve the folder with any static host (GitHub Pages works as is).
 
-- **Touch:** drag to steer (shooter, breaker), swipe to turn (maze), tap the four-way pad to hop (crosser).
+- **Touch:** drag to steer (shooter, breaker), touch anywhere and drag like a joystick (maze), tap the four-way pad to hop (crosser).
 - **Keyboard and mouse:** mouse or ← → to steer, arrow keys or WASD to turn and hop, 1 2 3 to pick, P to pause, M to mute.
 
 ## How it is put together

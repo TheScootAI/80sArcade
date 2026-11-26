@@ -59,7 +59,7 @@ body{height:100%;margin:0;overflow:hidden;background:var(--floor);color:var(--in
 #btnPause{pointer-events:auto;width:44px;height:44px;border:0;background:transparent;color:var(--ink);font:700 1em/1 var(--pixel);cursor:pointer}
 .bar{position:absolute;left:0;right:0;height:3px;transform-origin:left;pointer-events:none}
 #surfBar{top:calc(58px * var(--s));background:var(--ink)}
-#surgeBar{top:calc(58px * var(--s) + 3px);background:var(--heist)}
+#surgeBar{top:calc(58px * var(--s) + 3px);height:5px;background:var(--heist)}
 #toast{position:absolute;left:0;right:0;top:30%;text-align:center;font:400 2.1rem/1.05 var(--neon);letter-spacing:.04em;
   color:var(--ink);text-shadow:0 0 6px var(--cab),0 0 22px var(--cab);opacity:0;pointer-events:none;padding-inline:16px;text-wrap:balance}
 #toast.go{animation:toast 1.9s ease-out both}
@@ -140,7 +140,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:-4px}
           <button id="btnShop" class="btn">Prize counter</button>
           <button id="btnSound" class="btn">Sound on</button>
         </div>
-        <p class="fine" id="howto">Drag to steer, swipe to turn, tap the pad to hop. Each cabinet tells you which when it starts.</p>
+        <p class="fine" id="howto">Drag to steer, hold and drag like a joystick to turn, tap the pad to hop. Each cabinet tells you which when it starts.</p>
       </div>
     </section>
 
@@ -379,7 +379,7 @@ function burst(x, y, color, n = 8, sp = 130, life = 0.5) {
   for (let i = 0; i < n && FX.parts.length < 420; i++) { const a = rand(TAU), v = sp * rand(0.3, 1), l = life * rand(0.5, 1); FX.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: l, m: l, c: color }); }
 }
 function floatText(x, y, s, color = COL.ink) { FX.texts.push({ x, y, s, c: color, t: 1 }); }
-function surge(dur) { R.surgeT = Math.max(R.surgeT, dur); R.surgeMax = R.surgeT; SFX.power(); const a = R.cab.avatar(); floatText(a.x, a.y - 22, 'POWER!', COL.heist); }
+function surge(dur) { R.surgeT = R.surgeMax = dur; SFX.power(); const a = R.cab.avatar(); floatText(a.x, a.y - 22, 'POWER!', COL.heist); }
 function spawnBalls() {
   FX.balls.length = 0; if (R.cab.id === 'brick') return;
   const B = R.cab.bounds;
@@ -469,7 +469,7 @@ function drawFX() {
     g.fillStyle = '#063a12'; g.fillRect(22, -7, 6, 14); g.fillStyle = COL.gold; g.fillRect(31, -9, 3, 5); g.fillRect(31, 4, 3, 5);
     g.fillStyle = 'rgba(125,255,138,.25)'; g.fillRect(-90, -9, 58, 18); g.restore();
   }
-  if (R.surgeT > 0) { const k = R.surgeT < 1.2 && Math.floor(R.surgeT * 10) % 2 ? 0.2 : 0.8; g.strokeStyle = COL.heist; g.globalAlpha = k; g.lineWidth = 2.5; ngon(a.x, a.y, 19, 6, R.time * 4); g.stroke(); ngon(a.x, a.y, 23, 6, -R.time * 3); g.stroke(); g.globalAlpha = 1; }
+  if (R.surgeT > 0) { const k = R.surgeT < 1.2 && Math.floor(R.surgeT * 10) % 2 ? 0.2 : 0.8; g.strokeStyle = COL.heist; g.globalAlpha = k; g.lineWidth = 2.5; ngon(a.x, a.y, 18, 6, R.time * 4); g.stroke(); g.globalAlpha = 1; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(a.x, a.y, 24, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(R.surgeT / R.surgeMax, 0, 1)); g.stroke(); }
   else if (R.shieldUp) { g.strokeStyle = COL.heist; g.globalAlpha = 0.7; g.lineWidth = 2; g.beginPath(); g.arc(a.x, a.y, 18, 0, TAU); g.stroke(); g.globalAlpha = 1; }
   for (const p of FX.parts) { g.globalAlpha = clamp(p.t / p.m, 0, 1); g.fillStyle = p.c; g.fillRect(p.x - 2, p.y - 2, 4, 4); }
   g.globalAlpha = 1;
@@ -479,7 +479,8 @@ function drawFX() {
 const blinkOn = () => R.inv <= 0 || Math.floor(R.time * 14) % 2 === 0;
 
 // ---------- input ----------
-const In = { tx: W / 2, dir: null, q: [], keys: {}, pad: null };
+const In = { tx: W / 2, dir: null, q: [], keys: {}, pad: null, stick: null };
+const STICK_R = 38, STICK_DEAD = 10;   // screen px: how far the knob travels, and how far it must move before it counts
 function pushDir(d) { In.dir = d; if (In.q.length < 2) In.q.push(d); }
 
 // =====================================================================
@@ -626,7 +627,7 @@ const Heist = (() => {
   function movePlayer(dt) {
     const w = In.dir ? DIRS[In.dir] : null;
     if (w && (pl.dc || pl.dr) && w[0] === -pl.dc && w[1] === -pl.dr && pl.p > 0) { pl.c += pl.dc; pl.r += pl.dr; pl.p = 1 - pl.p; pl.dc = w[0]; pl.dr = w[1]; pl.fx = pl.dc; pl.fy = pl.dr; }
-    let mv = 7 * S.speed * dt;
+    let mv = 6.2 * S.speed * dt;
     while (mv > 0) {
       if (pl.p === 0) {
         if (w && open(pl.c + w[0], pl.r + w[1])) { pl.dc = w[0]; pl.dr = w[1]; }
@@ -658,7 +659,7 @@ const Heist = (() => {
       e.fl = Math.max(0, e.fl - dt);
       if (e.st !== 'hunt') { e.t -= dt; if (e.t <= 0) { if (e.st === 'out') { e.c = e.hc; e.r = e.hr; e.p = 0; e.dc = e.dr = 0; e.hp = maxHp; } e.st = 'hunt'; } }
       else {
-        let mv = (3.9 + 0.22 * Math.min(lvl, 10)) * S.slow * (scared ? 0.55 : 1) * dt;
+        let mv = (3.6 + 0.2 * Math.min(lvl, 10)) * S.slow * (scared ? 0.55 : 1) * dt;
         while (mv > 0) { if (e.p === 0) { steer(e, scared); if (!e.dc && !e.dr) break; } const rem = 1 - e.p; if (mv < rem) { e.p += mv; mv = 0; } else { mv -= rem; e.c += e.dc; e.r += e.dr; e.p = 0; } }
       }
       if (e.st !== 'out') { const q = pos(e); if (Math.hypot(q.x - p.x, q.y - p.y) < 15 && hurt()) return; }
@@ -700,10 +701,11 @@ const Heist = (() => {
     }
     const yb = Y0 + RW * CS + 34;
     txt('GEMS LEFT ' + left, W / 2, yb, 12, COL.heist);
-    txt(finePointer ? 'ARROW KEYS TO TURN' : 'SWIPE HERE TO TURN', W / 2, yb + 26, 9, '#3f8a7c');
+    if (R.surgeT > 0) txt('POWER ' + Math.max(0, R.surgeT).toFixed(1), W / 2, yb + 28, 14, COL.ink);
+    else txt(finePointer ? 'ARROW KEYS TO TURN' : 'TOUCH AND DRAG · LIKE A JOYSTICK', W / 2, yb + 26, 9, '#3f8a7c');
   }
   return { id: 'heist', name: 'DOT HEIST', genre: 'Maze chase', color: COL.heist, mod: 'surge', ctl: '4', fall: false,
-    how: 'Swipe to turn. Grab every gem. Rings stun the guards.', howKey: 'Arrow keys to turn. Grab every gem. Rings stun the guards.', goal: 'Grab every gem.',
+    how: 'Touch anywhere and drag, like a joystick. Grab every gem. Rings stun the guards.', howKey: 'Arrow keys to turn. Grab every gem. Rings stun the guards.', goal: 'Grab every gem.',
     bounds: { x0: 0, y0: Y0, x1: W, y1: Y0 + RW * CS }, start, update, draw, strike,
     avatar: () => pos(pl), aim: () => ({ x: pl.fx, y: pl.fy }),
     targets: () => guards.filter(e => e.st !== 'out').map(pos), respawn: place, dbg: () => ({ grid, gems, pl, guards, left }), orbSpot: () => ({ x: W / 2, y: Y0 + 12, vy: 0, t: 0 }) };
@@ -935,7 +937,7 @@ function enterCab(c, fresh) {
   if (R.cab) clearFX();
   R.cab = c; In.dir = null; In.q.length = 0;
   if (fresh || !c.live) { c.start(level()); c.live = true; }
-  In.tx = c.avatar().x; drag = null; In.pad = null;
+  In.tx = c.avatar().x; drag = null; In.pad = null; In.stick = null;
   spawnBalls();
   R.state = 'flip'; R.flipT = 1.15; R.inv = Math.max(R.inv, 1.7); R.fireT = 0.4; R.truckT = 3.5; R.orbT = 5;
   show(null); hud(); SFX.flip(); toast(c.name, finePointer ? c.howKey : c.how);
@@ -1077,6 +1079,7 @@ addEventListener('pointerdown', e => {
   if (R.cab.ctl === 'h' && e.pointerType === 'mouse') { In.tx = worldX(e.clientX); return; }
   if (R.cab.pad) { const d = R.cab.pad((e.clientX - ox) / sc, (e.clientY - oy) / sc); if (d) { pushDir(d); In.pad = d; drag = { id: e.pointerId, pad: true }; } return; }
   drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, tx: R.cab.avatar().x };
+  if (R.cab.ctl === '4') In.stick = { bx: e.clientX, by: e.clientY, kx: e.clientX, ky: e.clientY, dir: null };
 });
 addEventListener('pointermove', e => {
   if (!inPlay()) return;
@@ -1085,11 +1088,19 @@ addEventListener('pointermove', e => {
     else if (drag && drag.id === e.pointerId) { const raw = drag.tx + (e.clientX - drag.sx) / sc * 1.35, t = clamp(raw, 12, W - 12); if (t !== raw) { drag.sx = e.clientX; drag.tx = t; } In.tx = t; }
   } else if (drag && drag.id === e.pointerId) {
     if (drag.pad) { const d = R.cab.pad ? R.cab.pad((e.clientX - ox) / sc, (e.clientY - oy) / sc) : null; if (d && d !== In.pad) { pushDir(d); In.pad = d; } return; }   // sliding onto another arm presses it
-    const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
-    if (Math.hypot(dx, dy) > 18) { pushDir(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')); drag.sx = e.clientX; drag.sy = e.clientY; }
+    let dx = e.clientX - drag.sx, dy = e.clientY - drag.sy; const d = Math.hypot(dx, dy), st = In.stick;
+    if (d > STICK_R) { const k = 1 - STICK_R / d; drag.sx += dx * k; drag.sy += dy * k; dx -= dx * k; dy -= dy * k; }   // the base trails a thumb that runs past the rim, so reversing is quick
+    if (d > STICK_DEAD) {
+      const ax = Math.abs(dx), ay = Math.abs(dy), wasH = st && (st.dir === 'left' || st.dir === 'right'), wasV = st && (st.dir === 'up' || st.dir === 'down');
+      const horiz = wasH ? ax * 1.3 > ay : wasV ? ax > ay * 1.3 : ax > ay;   // lean into the current axis so diagonals do not flicker
+      const dir = horiz ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+      if (!st || st.dir !== dir) pushDir(dir);
+      if (st) st.dir = dir;
+    }
+    if (st) { st.bx = drag.sx; st.by = drag.sy; st.kx = drag.sx + dx; st.ky = drag.sy + dy; }
   }
 });
-const endDrag = e => { if (!drag || drag.id !== e.pointerId) return; if (drag.pad) In.pad = null; drag = null; };
+const endDrag = e => { if (!drag || drag.id !== e.pointerId) return; if (drag.pad) In.pad = null; In.stick = null; drag = null; };
 addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
 cv.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden && inPlay()) togglePause(); });
@@ -1129,6 +1140,15 @@ function draw() {
   if (R.state === 'dying') { g.fillStyle = 'rgba(255,59,78,' + (0.35 * clamp(R.dieT / 1.3, 0, 1)).toFixed(2) + ')'; g.fillRect(0, TOP, W, H - TOP); }
   g.restore();
   g.strokeStyle = R.cab.color; g.lineWidth = 2; g.strokeRect(-1, -1, W + 2, H + 2);
+  if (In.stick && inPlay()) {   // the joystick, in screen space so it shows wherever the thumb is
+    const st = In.stick, v = st.dir ? DIRS[st.dir] : null;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.strokeStyle = g.fillStyle = R.cab.color;
+    g.globalAlpha = 0.16; g.beginPath(); g.arc(st.bx, st.by, STICK_R + 10, 0, TAU); g.fill();
+    g.globalAlpha = 0.7; g.lineWidth = 2.5; g.beginPath(); g.arc(st.bx, st.by, STICK_R + 10, 0, TAU); g.stroke();
+    for (const [dx, dy] of Object.values(DIRS)) { g.globalAlpha = v && v[0] === dx && v[1] === dy ? 1 : 0.35; ngon(st.bx + dx * (STICK_R - 2), st.by + dy * (STICK_R - 2), 7, 3, Math.atan2(dy, dx)); g.fill(); }
+    g.globalAlpha = 0.9; g.beginPath(); g.arc(st.kx, st.ky, 20, 0, TAU); g.fill();
+    g.globalAlpha = 1; g.fillStyle = '#fff'; g.beginPath(); g.arc(st.kx - 5, st.ky - 6, 5, 0, TAU); g.fill();
+  }
 }
 function bars() {
   const sf = $('surfBar'), sg = $('surgeBar'), on = !!R.cab && (inPlay() || R.state === 'clear');
